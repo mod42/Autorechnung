@@ -1,0 +1,26 @@
+{
+  "name": "node-red-invoice-watcher",
+  "version": "0.1.0",
+  "description": "Node-RED flow to monitor an email inbox and detect invoices automatically.",
+  "main": "settings.js",
+  "scripts": {
+    "start": "node-red -u . -s settings.js",
+    "bump:patch": "npm version patch",
+    "bump:minor": "npm version minor",
+    "bump:major": "npm version major"
+  },
+  "keywords": [
+    "node-red",
+    "invoice",
+    "email",
+    "imap",
+    "automation"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "node-red": "^3.1.0",
+    "node-red-node-email": "^1.18.5",
+    "dotenv": "^16.4.0"
+  }
+}

@@ -1,0 +1,212 @@
+[
+  {
+    "id": "c6c1efc3b7cf9d2a",
+    "type": "tab",
+    "label": "Invoice Watcher",
+    "disabled": false,
+    "info": "Monitors an IMAP inbox for invoices, saves invoice attachments, and logs non-invoice mail."
+  },
+  {
+    "id": "f0c760f6b3d7f9f1",
+    "type": "e-mail in",
+    "z": "c6c1efc3b7cf9d2a",
+    "name": "IMAP Inbox",
+    "protocol": "IMAP",
+    "server": "${IMAP_HOST}",
+    "useSSL": true,
+    "port": "${IMAP_PORT}",
+    "disposition": "None",
+    "repeat": "${POLL_SECONDS}",
+    "insecure": false,
+    "usetls": true,
+    "cert": "",
+    "key": "",
+    "box": "${IMAP_MAILBOX}",
+    "uidtokens": true,
+    "inputs": 0,
+    "x": 150,
+    "y": 140,
+    "wires": [
+      [
+        "2cc39c4c8c0337f8"
+      ]
+    ]
+  },
+  {
+    "id": "2cc39c4c8c0337f8",
+    "type": "function",
+    "z": "c6c1efc3b7cf9d2a",
+    "name": "Detect invoice",
+    "func": "const subject = (msg.topic || '').toLowerCase();\nconst text = (msg.payload || '').toLowerCase();\nconst patterns = [/invoice/, /rechnung/, /facture/, /bill/, /payment request/, /inv[#-]?\d+/];\nconst attachmentNames = (msg.attachments || []).map(a => (a.filename || '').toLowerCase());\nconst attachmentScore = attachmentNames.some(name => /(invoice|rechnung|facture)/.test(name)) || attachmentNames.some(name => /\.(pdf|xml|docx?)$/.test(name));\nconst textHit = patterns.some(p => p.test(subject) || p.test(text));\nmsg.invoice_detected = Boolean(textHit || attachmentScore);\nmsg.invoice_reason = [\n  textHit ? 'subject/body pattern' : null,\n  attachmentScore ? 'invoice-like attachment' : null\n].filter(Boolean).join(', ');\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 370,
+    "y": 140,
+    "wires": [
+      [
+        "0f616adaf5534b92"
+      ]
+    ]
+  },
+  {
+    "id": "0f616adaf5534b92",
+    "type": "switch",
+    "z": "c6c1efc3b7cf9d2a",
+    "name": "Invoice?",
+    "property": "invoice_detected",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "true"
+      },
+      {
+        "t": "else"
+      }
+    ],
+    "checkall": "true",
+    "repair": false,
+    "outputs": 2,
+    "x": 570,
+    "y": 140,
+    "wires": [
+      [
+        "aab6673d21e7955c"
+      ],
+      [
+        "dca29f5d8d2ea30f"
+      ]
+    ]
+  },
+  {
+    "id": "aab6673d21e7955c",
+    "type": "switch",
+    "z": "c6c1efc3b7cf9d2a",
+    "name": "Has attachments?",
+    "property": "attachments",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "nempty"
+      }
+    ],
+    "checkall": "true",
+    "repair": false,
+    "outputs": 1,
+    "x": 770,
+    "y": 120,
+    "wires": [
+      [
+        "8238382f2fab7685"
+      ]
+    ]
+  },
+  {
+    "id": "8238382f2fab7685",
+    "type": "split",
+    "z": "c6c1efc3b7cf9d2a",
+    "name": "Split attachments",
+    "splt": "\\n",
+    "spltType": "str",
+    "arraySplt": 1,
+    "arraySpltType": "len",
+    "stream": false,
+    "addname": "attachment",
+    "property": "attachments",
+    "x": 990,
+    "y": 120,
+    "wires": [
+      [
+        "2e0cb8d3d6aa2f15"
+      ]
+    ]
+  },
+  {
+    "id": "2e0cb8d3d6aa2f15",
+    "type": "function",
+    "z": "c6c1efc3b7cf9d2a",
+    "name": "Prepare file write",
+    "func": "const attachment = msg.payload || msg.attachment || msg.parts?.value || msg.attachments;\nif (!attachment) {\n    node.warn('No attachment found on message');\n    return null;\n}\nconst baseDir = process.env.INVOICE_SAVE_DIR || './invoices';\nconst fname = attachment.filename || `invoice-${Date.now()}`;\n// remove path separators for safety\nconst safeName = fname.replace(/[\\\\/]/g, '_');\nmsg.filename = `${baseDir}/${safeName}`;\nmsg.payload = attachment.content || attachment.data || attachment.buffer || attachment;\nmsg.headers = msg.headers || {};\nmsg.headers['x-invoice-reason'] = msg.invoice_reason;\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1220,
+    "y": 120,
+    "wires": [
+      [
+        "a0e9b6ba02c1663b",
+        "e6bde0c7e7576a2b"
+      ]
+    ]
+  },
+  {
+    "id": "a0e9b6ba02c1663b",
+    "type": "file",
+    "z": "c6c1efc3b7cf9d2a",
+    "name": "Save attachment",
+    "filename": "",
+    "appendNewline": false,
+    "createDir": true,
+    "overwriteFile": "true",
+    "encoding": "binary",
+    "x": 1450,
+    "y": 100,
+    "wires": [
+      [
+        "7c2207328a3176f5"
+      ]
+    ]
+  },
+  {
+    "id": "e6bde0c7e7576a2b",
+    "type": "debug",
+    "z": "c6c1efc3b7cf9d2a",
+    "name": "Attachment debug",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1450,
+    "y": 160,
+    "wires": []
+  },
+  {
+    "id": "7c2207328a3176f5",
+    "type": "debug",
+    "z": "c6c1efc3b7cf9d2a",
+    "name": "Invoice stored",
+    "active": true,
+    "tosidebar": true,
+    "console": true,
+    "tostatus": false,
+    "complete": "\"Saved: \" & filename",
+    "targetType": "jsonata",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1640,
+    "y": 100,
+    "wires": []
+  },
+  {
+    "id": "dca29f5d8d2ea30f",
+    "type": "debug",
+    "z": "c6c1efc3b7cf9d2a",
+    "name": "Non-invoice",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "invoice_reason",
+    "targetType": "msg",
+    "x": 770,
+    "y": 200,
+    "wires": []
+  }
+]

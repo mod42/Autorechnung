@@ -1,0 +1,7 @@
+node_modules
+.env
+flows/flows_cred.json
+npm-debug.log*
+.DS_Store
+.tmp
+coverage
